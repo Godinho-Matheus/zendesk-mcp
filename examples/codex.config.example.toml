@@ -1,0 +1,14 @@
+[mcp_servers.zendesk-mcp]
+command = 'C:\Projetos\zendesk-mcp\.venv\Scripts\python.exe'
+args = ["-m", "zendesk_mcp", "--env-file", 'C:\Projetos\zendesk-mcp\.env']
+env_vars = [
+  "ZENDESK_SUBDOMAIN",
+  "ZENDESK_CLIENT_ID",
+  "ZENDESK_CLIENT_SECRET",
+  "ZENDESK_GRANT_TYPE",
+  "ZENDESK_TOKEN_EXPIRES_IN",
+  "ZENDESK_SCOPE",
+  "ZENDESK_CACHE_TTL_SECONDS",
+  "ZENDESK_CACHE_MAX_ENTRIES",
+]
+tool_timeout_sec = 120

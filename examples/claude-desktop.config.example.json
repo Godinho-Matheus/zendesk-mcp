@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "zendesk-mcp": {
+      "command": "C:\\Projetos\\zendesk-mcp\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "zendesk_mcp",
+        "--env-file",
+        "C:\\Projetos\\zendesk-mcp\\.env"
+      ]
+    }
+  }
+}

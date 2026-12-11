@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "zendesk-mcp": {
+      "command": "C:\\Projetos\\zendesk-mcp\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "zendesk_mcp",
+        "--no-env-file"
+      ],
+      "env": {
+        "ZENDESK_SUBDOMAIN": "empresa-exemplo",
+        "ZENDESK_CLIENT_ID": "secret://ZENDESK_CLIENT_ID",
+        "ZENDESK_CLIENT_SECRET": "secret://ZENDESK_CLIENT_SECRET",
+        "ZENDESK_GRANT_TYPE": "client_credentials",
+        "ZENDESK_TOKEN_EXPIRES_IN": "3600",
+        "ZENDESK_SCOPE": "read"
+      }
+    }
+  }
+}
