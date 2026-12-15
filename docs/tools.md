@@ -1,4 +1,31 @@
-# Ferramentas e respostas MCP v0.2.1
+# Ferramentas e respostas MCP
+
+## scan_ticket_patterns
+
+Inicie com `start_at` e `end_at` em ISO 8601, com fuso e precisão de segundos. `rule_profile` assume `argos-v1`. Para comparar volume, informe também `baseline_start_at` e `baseline_end_at`, com a mesma duração da janela principal e término até o início dela.
+
+~~~json
+{
+  "start_at": "2026-12-12T00:00:00-03:00",
+  "end_at": "2026-12-14T00:00:00-03:00",
+  "rule_profile": "argos-v1"
+}
+~~~
+
+Se `can_resume_collection` for verdadeiro, envie `{"resume_token":"TOKEN_RECEBIDO"}`. Depois que a coleta terminar, envie `{"resume_token":"TOKEN_RECEBIDO","candidate_offset":7}` substituindo `7` pelo `candidate_coverage.next_offset` devolvido. O token é opaco e sensível para fins operacionais. Tanto a consulta inicial quanto a retomada usam limites definidos no servidor.
+
+| Campo de resposta | Significado |
+| --- | --- |
+| `coverage` | `status` e `reason` da coleta, escopo do índice, janelas alvo e de referência, progresso contínuo, intervalos e contadores. Intervalos são resumidos e contabilizados em `intervals_omitted` quando excedem a lista. |
+| `can_resume_collection`, `resume_token`, `expires_at` | Possibilidade de continuar a coleta, token para continuar ou paginar os resultados e validade do estado. A busca de candidatos usa o resultado armazenado. |
+| `candidates` | Grupos classificados com `pattern_id`, volume atual e de referência, organizações comprovadas, tickets sem organização, datas, sinais e evidências. |
+| `candidate_coverage` | `pending` durante a coleta. Depois informa total de grupos, offset, quantidade retornada, candidatos omitidos após a página, evidências omitidas nos grupos retornados e próximo offset. |
+| `candidates_provisional` | Indica que a classificação usou dados de uma coleta encerrada parcialmente. |
+| `scan_requests`, `scan_retries`, `uncommitted_rows_this_call` | Contadores da chamada atual, separados do progresso persistido em `coverage`. |
+
+`success` indica que a ferramenta produziu uma resposta válida. Consulte `coverage.status` para saber se a coleta terminou com cobertura completa. `truncated` indica candidatos adicionais após a página atual. Os motivos de interrupção incluem `page_limit`, `call_record_limit`, `window_record_limit`, `request_limit`, `deadline`, `rate_limit`, `cursor_cycle` e `invalid_records`. [Limites, classificação e retenção](spec-detection-v0.3.0.md)
+
+## Ferramentas existentes
 
 | Ferramenta | Argumentos específicos | Padrão |
 | --- | --- | --- |

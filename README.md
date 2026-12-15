@@ -25,6 +25,8 @@ Na primeira sessão, peça ao cliente para chamar `health_check` no servidor `ze
 
 O cliente inicia um subprocesso Python via stdio. O servidor obtém um token OAuth com `client_credentials`, guarda o token temporariamente em memória e envia as requisições apenas ao subdomínio Zendesk configurado. A camada de ferramentas aplica limites de página e tamanho, informa quando há dados adicionais e expõe métricas de duração e tentativas.
 
+`scan_ticket_patterns` consolida grandes janelas de tickets usando Search Export. O MCP devolve agrupamentos, possíveis incidentes, IDs de evidência e métricas de cobertura. Um token permite continuar a coleta ou consultar candidatos adicionais. [Contrato da ferramenta](docs/tools.md#scan_ticket_patterns) · [SPEC do Detection Engine](docs/spec-detection-v0.3.0.md)
+
 - **Busca e triagem.** Listagens retornam resumos por padrão. Use `page_token` para continuar ou `search_mode: "export"` para consultas extensas por cursor.
 - **Detalhes sob demanda.** Consulte comentários, auditorias, conversas paralelas e campos personalizados conforme as permissões da conta.
 - **Contexto controlado.** Use `fields` ou `field_path` para recuperar partes de um chamado. Status, contagem de requisições e tamanho da resposta ajudam a diagnosticar o uso.

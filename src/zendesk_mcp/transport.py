@@ -4,9 +4,10 @@ import asyncio
 import math
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from datetime import timezone
 from email.utils import parsedate_to_datetime
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 
@@ -16,6 +17,17 @@ from .observability import active_metrics
 
 JsonObject = dict[str, Any]
 MAX_UPSTREAM_BYTES = 16 * 1024 * 1024
+
+
+class RequestBudget(Protocol):
+    async def before_attempt(self, retry: bool) -> None: ...
+
+    def after_response(self, status: int, delay: float) -> None: ...
+
+    def allows_retry(self, delay: float) -> bool: ...
+
+
+active_request_budget: ContextVar[RequestBudget | None] = ContextVar("zendesk_request_budget", default=None)
 
 
 class ZendeskError(Exception):
@@ -123,7 +135,10 @@ class Transport:
             raise ZendeskError("Destino HTTP fora da origem permitida.")
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         method = "POST" if oauth_body is not None else "GET"
+        budget = active_request_budget.get()
         for attempt in range(self.settings.max_retries + 1):
+            if budget is not None:
+                await budget.before_attempt(attempt > 0)
             metrics = active_metrics.get()
             started = time.perf_counter()
             if metrics is not None:
@@ -147,12 +162,15 @@ class Transport:
             event("zendesk_http", operation=operation, status=status, attempt=attempt + 1,
                   duration_ms=round(elapsed * 1000, 2))
             retryable = status == 429 or (method == "GET" and status in (500, 502, 503, 504))
+            if budget is not None and status == 429:
+                rate_delay = retry_after(response.headers.get("Retry-After"), self.wall_clock())
+                budget.after_response(status, 2 ** attempt if rate_delay is None else rate_delay)
             if not retryable or attempt == self.settings.max_retries:
                 return response
             delay = retry_after(response.headers.get("Retry-After"), self.wall_clock())
             if delay is None:
                 delay = 2 ** attempt
-            if delay > self.settings.max_retry_wait:
+            if delay > self.settings.max_retry_wait or (budget is not None and not budget.allows_retry(delay)):
                 return response
             event("zendesk_retry", operation=operation, status=status, wait_seconds=delay)
             await self.sleep(delay)

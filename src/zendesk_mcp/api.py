@@ -20,6 +20,10 @@ DEFAULT_LIMIT = 10
 SEARCH_CAP = 1000
 
 
+class RepeatedPage(ZendeskError):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class Collection:
     path: str
@@ -208,7 +212,7 @@ class ZendeskAPI:
         link = self._next_link(body, allow_cursor=collection.mode == "export")
         following = self.http.continuation(link, collection.path) if link is not None else None
         if following == state.url:
-            raise ZendeskError("Zendesk retornou uma página de continuação repetida.")
+            raise RepeatedPage("Zendesk retornou uma página de continuação repetida.")
         capped = False
         if collection.mode == "search":
             page = int(state.url.params["page"])
@@ -236,13 +240,36 @@ class ZendeskAPI:
                 if not isinstance(cursor, str) or not 0 < len(cursor) <= 4096:
                     raise ZendeskError("Cursor inválido na exportação da pesquisa.")
                 if cursor == state.url.params.get("page[after]"):
-                    raise ZendeskError("Zendesk retornou um cursor de continuação repetido.")
+                    raise RepeatedPage("Zendesk retornou um cursor de continuação repetido.")
                 following = self.http.url(collection.path, {
                     "query": state.url.params["query"], "filter[type]": "ticket",
                     "page[size]": state.limit, "page[after]": cursor,
                 })
             items = [item for item in items if item.get("result_type", "ticket") == "ticket"]
         return items, following, capped
+
+    async def _read_page(
+        self, state: Continuation,
+    ) -> tuple[list[JsonObject], httpx.URL | None, bool, object, int]:
+        collection = state.collection
+        body = await self._read(collection.key, state.url,
+                                cache=collection.key in {"groups", "ticket_fields", "views"})
+        items = body.get(collection.key)
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise ZendeskError("Lista esperada ausente na resposta do Zendesk.")
+        received = len(items)
+        items, following, capped = self._upstream_page(state, body, items)
+        return items, following, capped, body.get("count"), received
+
+    async def export_page(
+        self, query: str, limit: int, cursor: str | None,
+    ) -> tuple[list[JsonObject], str | None, int]:
+        collection = Collection("/api/v2/search/export", "results", "export")
+        state = self._page(collection, limit, None, None, query, None, "summary")
+        if cursor is not None:
+            state = Continuation(collection, state.url.copy_merge_params({"page[after]": cursor}), limit, 0)
+        items, following, _, _, received = await self._read_page(state)
+        return items, following.params["page[after]"] if following else None, received
 
     async def _resolve_names(self, records: list[JsonObject], warnings: set[str]) -> list[JsonObject]:
         if not records:
@@ -296,9 +323,8 @@ class ZendeskAPI:
         if value_path is None and (field_offset or field_limit != 10):
             raise ZendeskError("Use os parâmetros de trecho junto de value_path.", code="invalid_arguments")
         warnings: set[str] = set()
-        body = await self._read(collection.key, state.url,
-                                cache=collection.key in {"groups", "ticket_fields", "views"})
         if collection.mode == "custom":
+            body = await self._read(collection.key, state.url)
             record = body.get("ticket")
             if not isinstance(record, dict):
                 raise ZendeskError("Objeto esperado ausente na resposta do Zendesk.")
@@ -311,11 +337,7 @@ class ZendeskAPI:
                 items = [item for item in items if not is_empty(item["value"])]
             count, following, capped = len(items), None, False
         else:
-            items = body.get(collection.key)
-            if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
-                raise ZendeskError("Lista esperada ausente na resposta do Zendesk.")
-            count = body.get("count")
-            items, following, capped = self._upstream_page(state, body, items)
+            items, following, capped, count, _ = await self._read_page(state)
         candidates = items[state.offset:state.offset + state.limit]
         if collection.mode == "custom" and resolve_names:
             to_resolve = [item for item in candidates if detail == "full" or not is_empty(item["value"])]

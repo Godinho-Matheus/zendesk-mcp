@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-12-15
+
+- Adiciona `scan_ticket_patterns` para consolidar janelas de tickets via Search Export, com o perfil inicial `argos-v1`.
+- Persiste cobertura, retomada e paginação de candidatos em SQLite com limites de volume, retenção, requisições e prazo por chamada.
+- Mantém as 13 ferramentas existentes e registra a nova ferramenta em stdio. [SPEC do Detection Engine](docs/spec-detection-v0.3.0.md) · [Benchmark sintético](docs/detection-benchmark.md)
+
 ## Em desenvolvimento
 
 - Guias de instalação local para Kiro Crew, Codex, Claude Desktop e Claude Code.

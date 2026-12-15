@@ -23,6 +23,7 @@ Os escopos específicos abaixo são os indicados por rota ou pela documentação
 
 - `config.py` aplica a precedência do ambiente, valida o rótulo do host, permite apenas `client_credentials` e restringe os escopos.
 - `transport.py` configura HTTPX, timeouts, rejeita links de paginação externos ou de outra rota e trata erros com mensagens fixas.
+- `detection/` usa o leitor de páginas de `ZendeskAPI` e consolida o lote antes da projeção MCP. [Arquitetura e persistência do Detection Engine](spec-detection-v0.3.0.md)
 - `oauth.py` emite o token JSON via [POST /oauth/tokens](https://developer.zendesk.com/api-reference/ticketing/oauth/grant_type_tokens/). O TTL considera a resposta e o limite solicitado. Um lock compartilha o cache entre chamadas concorrentes. O processo renova ao se aproximar da expiração e repete a leitura uma vez após 401. Um segundo 401 invalida o token recusado.
 - `api.py` aplica os contratos de leitura, valida o formato recebido e retém até 256 continuações por processo. As chaves são aleatórias, ligadas à rota e descartadas no reinício. A busca padrão usa `type:ticket`. O export usa `filter[type]=ticket`.
 - `server.py` declara ferramentas FastMCP com entradas tipadas e anotações de leitura. `__main__.py` inicia e encerra o cliente HTTP junto com o servidor.

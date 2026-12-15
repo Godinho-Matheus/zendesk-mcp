@@ -13,6 +13,7 @@ from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError as PydanticValidationError
 
 from .api import DATA_NOTICE, Collection, ZendeskAPI
+from .detection.scan import ScanService
 from .logging import event
 from .observability import Metrics, active_metrics
 from .payload import MAX_WIRE_BYTES, MAX_WIRE_CHARS, Detail, encoded_size, json_line, redact
@@ -97,11 +98,12 @@ async def call(result: Awaitable[JsonObject]) -> ToolResult:
         active_metrics.reset(token)
 
 
-def create_server(api: ZendeskAPI) -> FastMCP:
+def create_server(api: ZendeskAPI, *, scanner: ScanService | None = None) -> FastMCP:
     server = FastMCP(
         "zendesk-mcp", instructions=DATA_NOTICE, mask_error_details=True,
         middleware=[SafeToolErrors()], version=SERVER_VERSION,
     )
+    scanner = scanner or ScanService(api)
 
     @server.tool(annotations=READ_ONLY)
     async def search_tickets(
@@ -238,5 +240,21 @@ def create_server(api: ZendeskAPI) -> FastMCP:
     async def health_check() -> ToolResult:
         """Verifica conectividade, OAuth e leitura da lista de grupos sem usar o cache de dados."""
         return await call(api.health())
+
+    @server.tool(annotations=READ_ONLY)
+    async def scan_ticket_patterns(
+        *,
+        start_at: Annotated[str, Field(max_length=40)] | None = None,
+        end_at: Annotated[str, Field(max_length=40)] | None = None,
+        rule_profile: Annotated[str, Field(pattern=r"^[a-z0-9-]{1,40}$")] | None = None,
+        baseline_start_at: Annotated[str, Field(max_length=40)] | None = None,
+        baseline_end_at: Annotated[str, Field(max_length=40)] | None = None,
+        resume_token: PageToken | None = None,
+        candidate_offset: Annotated[int, Field(strict=True, ge=0, le=30000)] | None = None,
+    ) -> ToolResult:
+        """Analisa tickets criados na janela, ou retoma a coleta e pagina candidatos consolidados."""
+        return await call(scanner.scan(
+            start_at, end_at, rule_profile, baseline_start_at, baseline_end_at, resume_token, candidate_offset,
+        ))
 
     return server

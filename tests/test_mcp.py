@@ -59,7 +59,7 @@ async def test_all_tools_end_to_end() -> None:
     try:
         async with Client(create_server(ZendeskAPI(transport))) as client:
             tools = await client.list_tools()
-            assert {tool.name for tool in tools} == set(ROUTES)
+            assert {tool.name for tool in tools} == set(ROUTES) | {"scan_ticket_patterns"}
             assert all(tool.annotations and tool.annotations.readOnlyHint for tool in tools)
             for name, (args, path, _) in ROUTES.items():
                 result = await client.call_tool(name, args)
@@ -104,7 +104,7 @@ async def test_stdio_discovers_tools_without_network(tmp_path: Path) -> None:
     with log_file.open("w", encoding="utf-8") as stderr:
         transport.log_file = stderr
         async with Client(transport, timeout=15) as client:
-            assert {tool.name for tool in await client.list_tools()} == set(ROUTES)
+            assert {tool.name for tool in await client.list_tools()} == set(ROUTES) | {"scan_ticket_patterns"}
             result = await client.call_tool(
                 "get_ticket", {"ticket_id": "local-fictional-secret"}, raise_on_error=False,
             )
